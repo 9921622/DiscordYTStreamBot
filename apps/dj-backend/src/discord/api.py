@@ -1,5 +1,4 @@
 import requests
-from django.conf import settings
 
 
 DISCORD_API_BASE = "https://discord.com/api/v10"

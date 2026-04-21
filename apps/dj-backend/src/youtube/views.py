@@ -8,7 +8,6 @@ from rest_framework.views import APIView
 from rest_framework.permissions import IsAuthenticated
 from rest_framework_simplejwt.authentication import JWTAuthentication
 
-import yt_dlp
 
 from youtube.models import YoutubeVideo, YoutubePlaylist, YoutubePlaylistItem
 from youtube.services import YouTubeService

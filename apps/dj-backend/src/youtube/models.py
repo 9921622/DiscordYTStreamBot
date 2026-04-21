@@ -1,9 +1,6 @@
 from django.db import models
 from django.conf import settings
 
-import asyncio
-import yt_dlp
-
 
 class YoutubeTag(models.Model):
     """Represents a tag associated with a YouTube video.

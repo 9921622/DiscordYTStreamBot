@@ -6,7 +6,7 @@ from model_bakery import baker
 
 from backend.test_utils import internal_client
 
-from discord.models import GuildPlaylist, GuildPlaylistItem, DiscordUser
+from discord.models import GuildPlaylistItem, DiscordUser
 from youtube.models import YoutubeVideo
 
 GUILD_ID = "123456789"

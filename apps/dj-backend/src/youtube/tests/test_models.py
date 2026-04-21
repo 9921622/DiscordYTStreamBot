@@ -1,9 +1,8 @@
 from django.test import TestCase
-from unittest import mock
 from model_bakery import baker
 
 from django.contrib.auth import get_user_model
-from youtube.models import YoutubeVideo, YoutubePlaylist, YoutubePlaylistItem, YoutubeTag
+from youtube.models import YoutubeVideo, YoutubePlaylist, YoutubePlaylistItem
 
 User = get_user_model()
 

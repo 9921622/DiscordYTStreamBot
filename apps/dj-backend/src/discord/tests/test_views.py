@@ -23,8 +23,8 @@ class GuildPlaylistViewTests(TestCase):
         self.client = internal_client()
         self.url = reverse("discord:guild-playlist", kwargs={"guild_id": GUILD_ID})
 
-    @mock.patch("discord.views.GuildPlaylistSerializer")
-    @mock.patch("discord.views.GuildPlaylist.objects.get_playlist")
+    @mock.patch("discord.views.playlist.GuildPlaylistSerializer")
+    @mock.patch("discord.views.playlist.GuildPlaylist.objects.get_playlist")
     def test_get_returns_queue(self, mock_get_playlist, mock_serializer):
         mock_queue = mock.Mock()
         mock_get_playlist.return_value = mock_queue
@@ -36,9 +36,9 @@ class GuildPlaylistViewTests(TestCase):
         mock_serializer.assert_called_once_with(mock_queue)
         self.assertEqual(response.status_code, 200)
 
-    @mock.patch("discord.views.GuildPlaylistSerializer")
-    @mock.patch("discord.views.GuildPlaylist.objects.get_playlist")
-    @mock.patch("discord.views.GuildPlaylist.objects.clear")
+    @mock.patch("discord.views.playlist.GuildPlaylistSerializer")
+    @mock.patch("discord.views.playlist.GuildPlaylist.objects.get_playlist")
+    @mock.patch("discord.views.playlist.GuildPlaylist.objects.clear")
     def test_delete_clears_and_returns_queue(self, mock_clear, mock_get_playlist, mock_serializer):
         mock_queue = mock.Mock()
         mock_get_playlist.return_value = mock_queue
@@ -89,9 +89,9 @@ class GuildPlaylistAddSongViewTests(TestCase):
 
     # --- success: video already cached --------------------------------------
 
-    @mock.patch("discord.views.GuildPlaylistSerializer")
-    @mock.patch("discord.views.GuildPlaylist.objects.get_playlist")
-    @mock.patch("discord.views.GuildPlaylist.objects.add_item")
+    @mock.patch("discord.views.playlist.GuildPlaylistSerializer")
+    @mock.patch("discord.views.playlist.GuildPlaylist.objects.get_playlist")
+    @mock.patch("discord.views.playlist.GuildPlaylist.objects.add_item")
     def test_add_existing_video_returns_201(self, mock_add_item, mock_get_playlist, mock_serializer):
         mock_get_playlist.return_value = mock.Mock()
         mock_serializer.return_value.data = {"items": []}
@@ -107,9 +107,9 @@ class GuildPlaylistAddSongViewTests(TestCase):
 
     # --- success: video not cached, fetch succeeds --------------------------
 
-    @mock.patch("discord.views.GuildPlaylistSerializer")
-    @mock.patch("discord.views.GuildPlaylist.objects.get_playlist")
-    @mock.patch("discord.views.GuildPlaylist.objects.add_item")
+    @mock.patch("discord.views.playlist.GuildPlaylistSerializer")
+    @mock.patch("discord.views.playlist.GuildPlaylist.objects.get_playlist")
+    @mock.patch("discord.views.playlist.GuildPlaylist.objects.add_item")
     def test_add_fetches_video_when_not_cached(self, mock_add_item, mock_get_playlist, mock_serializer):
         mock_add_item.side_effect = [YoutubeVideo.DoesNotExist, None]
         mock_get_playlist.return_value = mock.Mock()
@@ -129,7 +129,7 @@ class GuildPlaylistAddSongViewTests(TestCase):
 
     # --- exception: fetch fails ---------------------------------------------
 
-    @mock.patch("discord.views.GuildPlaylist.objects.add_item")
+    @mock.patch("discord.views.playlist.GuildPlaylist.objects.add_item")
     def test_youtube_fetch_failure_returns_502(self, mock_add_item):
         mock_add_item.side_effect = [YoutubeVideo.DoesNotExist, Exception("network error")]
 
@@ -163,7 +163,7 @@ class GuildPlaylistRemoveSongViewTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn("item_id", response.data["error"])
 
-    @mock.patch("discord.views.GuildPlaylist.objects.remove_item")
+    @mock.patch("discord.views.playlist.GuildPlaylist.objects.remove_item")
     def test_item_not_found_returns_404(self, mock_remove):
         mock_remove.side_effect = GuildPlaylistItem.DoesNotExist
 
@@ -172,9 +172,9 @@ class GuildPlaylistRemoveSongViewTests(TestCase):
         self.assertEqual(response.status_code, 404)
         self.assertIn("not found", response.data["error"])
 
-    @mock.patch("discord.views.GuildPlaylistSerializer")
-    @mock.patch("discord.views.GuildPlaylist.objects.get_playlist")
-    @mock.patch("discord.views.GuildPlaylist.objects.remove_item")
+    @mock.patch("discord.views.playlist.GuildPlaylistSerializer")
+    @mock.patch("discord.views.playlist.GuildPlaylist.objects.get_playlist")
+    @mock.patch("discord.views.playlist.GuildPlaylist.objects.remove_item")
     def test_remove_success_returns_200(self, mock_remove, mock_get_playlist, mock_serializer):
         mock_get_playlist.return_value = mock.Mock()
         mock_serializer.return_value.data = {"items": []}
@@ -200,10 +200,10 @@ class GuildPlaylistNextViewTests(TestCase):
         self.client = internal_client()
         self.url = reverse("discord:guild-playlist-next", kwargs={"guild_id": GUILD_ID})
 
-    @mock.patch("discord.views.GuildPlaylistSerializer")
-    @mock.patch("discord.views.GuildPlaylist.objects.get_playlist")
-    @mock.patch("discord.views.GuildPlaylist.objects.next_item")
-    @mock.patch("discord.views.GuildPlaylistItem.objects.get")
+    @mock.patch("discord.views.playlist.GuildPlaylistSerializer")
+    @mock.patch("discord.views.playlist.GuildPlaylist.objects.get_playlist")
+    @mock.patch("discord.views.playlist.GuildPlaylist.objects.next_item")
+    @mock.patch("discord.views.playlist.GuildPlaylistItem.objects.get")
     def test_next_by_item_id(self, mock_item_get, mock_next, mock_get_playlist, mock_serializer):
         playlist_item = mock.Mock()
         mock_item_get.return_value = playlist_item
@@ -215,7 +215,7 @@ class GuildPlaylistNextViewTests(TestCase):
         mock_next.assert_called_once_with(GUILD_ID, playlist_item=playlist_item)
         self.assertEqual(response.status_code, 200)
 
-    @mock.patch("discord.views.GuildPlaylistItem.objects.get")
+    @mock.patch("discord.views.playlist.GuildPlaylistItem.objects.get")
     def test_next_by_item_id_not_found_returns_404(self, mock_item_get):
         mock_item_get.side_effect = GuildPlaylistItem.DoesNotExist
 
@@ -223,9 +223,9 @@ class GuildPlaylistNextViewTests(TestCase):
 
         self.assertEqual(response.status_code, 404)
 
-    @mock.patch("discord.views.GuildPlaylistSerializer")
-    @mock.patch("discord.views.GuildPlaylist.objects.get_playlist")
-    @mock.patch("discord.views.GuildPlaylist.objects.next_item")
+    @mock.patch("discord.views.playlist.GuildPlaylistSerializer")
+    @mock.patch("discord.views.playlist.GuildPlaylist.objects.get_playlist")
+    @mock.patch("discord.views.playlist.GuildPlaylist.objects.next_item")
     def test_next_natural_advance(self, mock_next, mock_get_playlist, mock_serializer):
         mock_get_playlist.return_value = mock.Mock()
         mock_serializer.return_value.data = {}
@@ -267,10 +267,10 @@ class GuildPlaylistPlayNowViewTests(TestCase):
 
     # --- item_id path -------------------------------------------------------
 
-    @mock.patch("discord.views.GuildPlaylistSerializer")
-    @mock.patch("discord.views.GuildPlaylist.objects.get_playlist")
-    @mock.patch("discord.views.GuildPlaylist.objects.next_item")
-    @mock.patch("discord.views.GuildPlaylistItem.objects.get")
+    @mock.patch("discord.views.playlist.GuildPlaylistSerializer")
+    @mock.patch("discord.views.playlist.GuildPlaylist.objects.get_playlist")
+    @mock.patch("discord.views.playlist.GuildPlaylist.objects.next_item")
+    @mock.patch("discord.views.playlist.GuildPlaylistItem.objects.get")
     def test_play_now_by_item_id_jumps_to_item(self, mock_item_get, mock_next, mock_get_playlist, mock_serializer):
         playlist_item = mock.Mock()
         mock_item_get.return_value = playlist_item
@@ -287,7 +287,7 @@ class GuildPlaylistPlayNowViewTests(TestCase):
         mock_next.assert_called_once_with(GUILD_ID, playlist_item=playlist_item)
         self.assertEqual(response.status_code, 200)
 
-    @mock.patch("discord.views.GuildPlaylistItem.objects.get")
+    @mock.patch("discord.views.playlist.GuildPlaylistItem.objects.get")
     def test_play_now_by_item_id_not_found_returns_404(self, mock_item_get):
         mock_item_get.side_effect = GuildPlaylistItem.DoesNotExist
 
@@ -301,10 +301,10 @@ class GuildPlaylistPlayNowViewTests(TestCase):
 
     # --- video_id path ------------------------------------------------------
 
-    @mock.patch("discord.views.GuildPlaylistSerializer")
-    @mock.patch("discord.views.GuildPlaylist.objects.get_playlist")
-    @mock.patch("discord.views.GuildPlaylist.objects.next_item_as_video")
-    @mock.patch("discord.views.YouTubeService.get_or_fetch")
+    @mock.patch("discord.views.playlist.GuildPlaylistSerializer")
+    @mock.patch("discord.views.playlist.GuildPlaylist.objects.get_playlist")
+    @mock.patch("discord.views.playlist.GuildPlaylist.objects.next_item_as_video")
+    @mock.patch("discord.views.playlist.YouTubeService.get_or_fetch")
     def test_play_now_by_video_id_fetches_and_plays(
         self, mock_get_or_fetch, mock_next, mock_get_playlist, mock_serializer
     ):
@@ -341,9 +341,9 @@ class GuildPlaylistPrevViewTests(TestCase):
         self.client = internal_client()
         self.url = reverse("discord:guild-playlist-prev", kwargs={"guild_id": GUILD_ID})
 
-    @mock.patch("discord.views.GuildPlaylistSerializer")
-    @mock.patch("discord.views.GuildPlaylist.objects.get_playlist")
-    @mock.patch("discord.views.GuildPlaylist.objects.prev_item")
+    @mock.patch("discord.views.playlist.GuildPlaylistSerializer")
+    @mock.patch("discord.views.playlist.GuildPlaylist.objects.get_playlist")
+    @mock.patch("discord.views.playlist.GuildPlaylist.objects.prev_item")
     def test_prev_advances_and_returns_queue(self, mock_prev, mock_get_playlist, mock_serializer):
         mock_get_playlist.return_value = mock.Mock()
         mock_serializer.return_value.data = {}
@@ -378,7 +378,7 @@ class GuildPlaylistReorderViewTests(TestCase):
         response = self.client.patch(self.url, {"order": "not-a-list"}, format="json")
         self.assertEqual(response.status_code, 400)
 
-    @mock.patch("discord.views.GuildPlaylist.objects.reorder_items")
+    @mock.patch("discord.views.playlist.GuildPlaylist.objects.reorder_items")
     def test_invalid_ids_propagate_value_error_as_400(self, mock_reorder):
         mock_reorder.side_effect = ValueError("Item IDs do not match queue")
 
@@ -387,9 +387,9 @@ class GuildPlaylistReorderViewTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn("Item IDs do not match queue", response.data["error"])
 
-    @mock.patch("discord.views.GuildPlaylistSerializer")
-    @mock.patch("discord.views.GuildPlaylist.objects.get_playlist")
-    @mock.patch("discord.views.GuildPlaylist.objects.reorder_items")
+    @mock.patch("discord.views.playlist.GuildPlaylistSerializer")
+    @mock.patch("discord.views.playlist.GuildPlaylist.objects.get_playlist")
+    @mock.patch("discord.views.playlist.GuildPlaylist.objects.reorder_items")
     def test_reorder_success_returns_200(self, mock_reorder, mock_get_playlist, mock_serializer):
         mock_get_playlist.return_value = mock.Mock()
         mock_serializer.return_value.data = {"items": []}

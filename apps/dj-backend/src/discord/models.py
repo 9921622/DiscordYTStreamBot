@@ -1,7 +1,7 @@
 from django.db import models
 from django.contrib.auth.models import User
 
-from discord.api import DiscordCDNAPI
+from discord.client import DiscordCDNAPI
 from youtube.services import YouTubeService
 from youtube.models import YoutubeVideo, AbstractPlaylist, AbstractPlaylistItem
 

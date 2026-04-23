@@ -1,7 +1,9 @@
+import enum
+
 from django.db import models
 from django.contrib.auth.models import User
 
-from discord.client import DiscordCDNAPI
+from discord.client import DiscordCDNAPI, DiscordBotClient
 from youtube.services import YouTubeService
 from youtube.models import YoutubeVideo, AbstractPlaylist, AbstractPlaylistItem
 
@@ -29,18 +31,93 @@ class DiscordUser(models.Model):
         return DiscordCDNAPI.build_avatar_url(self.discord_id, self.avatar)
 
 
+class MusicPermission(enum.IntFlag):
+    NONE = 0
+
+    # playback
+    PAUSE_RESUME = enum.auto()
+    SEEK = enum.auto()
+    VOLUME_CONTROL = enum.auto()
+    LOOP = enum.auto()
+
+    # queue
+    SHUFFLE = enum.auto()
+    LOOP_QUEUE = enum.auto()
+    ADD_TO_QUEUE = enum.auto()
+    REMOVE_FROM_QUEUE = enum.auto()
+    REORDER_QUEUE = enum.auto()
+    CLEAR_QUEUE = enum.auto()
+    SKIP = enum.auto()
+
+    # presets
+    DJ = (
+        PAUSE_RESUME
+        | SEEK
+        | VOLUME_CONTROL
+        | LOOP
+        | SHUFFLE
+        | ADD_TO_QUEUE
+        | REMOVE_FROM_QUEUE
+        | REORDER_QUEUE
+        | CLEAR_QUEUE
+        | SKIP
+    )
+    LISTENER = ADD_TO_QUEUE | SKIP
+
+
+class DiscordGuildRolePermissions(models.Model):
+    class Meta:
+        unique_together = ("guild", "role_id")
+
+    guild = models.ForeignKey("DiscordGuild", on_delete=models.CASCADE, related_name="role_permissions")
+    role_id = models.CharField(max_length=64)
+    permissions = models.BigIntegerField(default=MusicPermission.NONE)
+
+    def has_permission(self, perm: MusicPermission) -> bool:
+        return MusicPermission(self.permissions) & perm == perm
+
+    def grant(self, perm: MusicPermission):
+        self.permissions = int(MusicPermission(self.permissions) | perm)
+
+    def revoke(self, perm: MusicPermission):
+        self.permissions = int(MusicPermission(self.permissions) & ~perm)
+
+
+class DiscordGuildManager(models.Manager):
+
+    def get_or_create_from_discord(self, guild_id: str) -> "DiscordGuild":
+        guild = self.filter(guild_id=guild_id).first()
+        if guild is None:
+            guild_data = DiscordBotClient().get_guild(guild_id)
+            guild = self.create(
+                guild_id=guild_data.id,
+                name=guild_data.name,
+                owner_id=guild_data.owner_id,
+            )
+        # for older guild records created before we stored owner_id, fetch and update if missing
+        elif not guild.owner_id:
+            guild_data = DiscordBotClient().get_guild(guild_id)
+            guild.owner_id = guild_data.owner_id
+            guild.name = guild_data.name
+            guild.save(update_fields=["owner_id", "name"])
+        return guild
+
+
 class DiscordGuild(models.Model):
     guild_id = models.CharField(max_length=64, unique=True, primary_key=True)
+    owner_id = models.CharField(max_length=64, default="")
     name = models.CharField(max_length=255, blank=True, default="")
 
+    objects = DiscordGuildManager()
+
     def __str__(self):
-        return self.name or "Guild"
+        return self.name or "Unnamed Guild"
 
 
 class GuildPlaylistManager(models.Manager):
 
     def get_playlist(self, guild_id: str) -> "GuildPlaylist":
-        guild, _ = DiscordGuild.objects.get_or_create(guild_id=guild_id)
+        guild = DiscordGuild.objects.get_or_create_from_discord(guild_id)
         playlist, _ = self.get_or_create(guild=guild)
         # Refresh to ensure current_item FK is up to date after recent saves
         playlist.refresh_from_db()

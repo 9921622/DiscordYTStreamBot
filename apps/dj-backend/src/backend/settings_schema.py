@@ -24,6 +24,7 @@ class AppSettings(BaseSettings):
     DB_PORT: str
 
     # Discord
+    DISCORD_BOT_TOKEN: str
     DISCORD_CLIENT_SECRET: str
     DISCORD_CLIENT_ID: str
 

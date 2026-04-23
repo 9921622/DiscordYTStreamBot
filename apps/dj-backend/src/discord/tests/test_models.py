@@ -1,12 +1,41 @@
 from django.test import TestCase
 from unittest import mock
 from model_bakery import baker
+from types import SimpleNamespace
 
 from youtube.models import YoutubeVideo
 from discord.models import GuildPlaylist, GuildPlaylistItem, DiscordUser, DiscordGuild
 
 
-class GuildPlaylistManagerGetForGuildTest(TestCase):
+def _make_guild_schema(guild_id: str) -> SimpleNamespace:
+    """Returns a minimal object that satisfies GuildSchema field access."""
+    return SimpleNamespace(id=guild_id, name=f"Guild {guild_id}", owner_id="owner_1")
+
+
+class GuildPlaylistTestBase(TestCase):
+    """
+    Base class for all GuildPlaylist tests.
+
+    Patches DiscordBotClient so that get_or_create_from_discord never makes
+    a real HTTP call. The mock's get_guild() returns a SimpleNamespace whose
+    .id matches whatever guild_id was requested, so DiscordGuild rows are
+    created correctly in the test database.
+    """
+
+    def setUp(self):
+        patcher = mock.patch("discord.models.DiscordBotClient")
+        self.mock_bot_client_cls = patcher.start()
+        self.addCleanup(patcher.stop)
+
+        self.mock_bot_client_cls.return_value.get_guild.side_effect = _make_guild_schema
+
+
+# ---------------------------------------------------------------------------
+# GuildPlaylistManager.get_playlist
+# ---------------------------------------------------------------------------
+
+
+class GuildPlaylistManagerGetForGuildTest(GuildPlaylistTestBase):
     def test_creates_guild_and_playlist_if_not_exist(self):
         playlist = GuildPlaylist.objects.get_playlist("guild_123")
 
@@ -20,7 +49,12 @@ class GuildPlaylistManagerGetForGuildTest(TestCase):
         self.assertEqual(playlist1.pk, playlist2.pk)
 
 
-class GuildPlaylistManagerAddItemTest(TestCase):
+# ---------------------------------------------------------------------------
+# GuildPlaylistManager.add_item
+# ---------------------------------------------------------------------------
+
+
+class GuildPlaylistManagerAddItemTest(GuildPlaylistTestBase):
     def test_add_item_without_fetch(self):
         video = baker.make(YoutubeVideo, youtube_id="abc123")
         item = GuildPlaylist.objects.add_item("guild_1", "abc123", fetch=False)
@@ -56,7 +90,12 @@ class GuildPlaylistManagerAddItemTest(TestCase):
         self.assertEqual(item.video, video)
 
 
-class GuildPlaylistManagerRemoveItemTest(TestCase):
+# ---------------------------------------------------------------------------
+# GuildPlaylistManager.remove_item
+# ---------------------------------------------------------------------------
+
+
+class GuildPlaylistManagerRemoveItemTest(GuildPlaylistTestBase):
     def test_remove_item_deletes_it(self):
         baker.make(YoutubeVideo, youtube_id="vid1")
         item = GuildPlaylist.objects.add_item("guild_1", "vid1", fetch=False)
@@ -67,7 +106,6 @@ class GuildPlaylistManagerRemoveItemTest(TestCase):
         self.assertFalse(GuildPlaylistItem.objects.filter(id=item_id).exists())
 
     def test_remove_current_item_advances_to_next(self):
-
         baker.make(YoutubeVideo, youtube_id="vid1")
         baker.make(YoutubeVideo, youtube_id="vid2")
 
@@ -84,8 +122,6 @@ class GuildPlaylistManagerRemoveItemTest(TestCase):
         self.assertEqual(playlist.current_item, item2)
 
     def test_remove_current_item_sets_none_if_no_next(self):
-        from discord.models import GuildPlaylist
-
         baker.make(YoutubeVideo, youtube_id="vid1")
         item1 = GuildPlaylist.objects.add_item("guild_1", "vid1", fetch=False)
 
@@ -106,9 +142,13 @@ class GuildPlaylistManagerRemoveItemTest(TestCase):
             GuildPlaylist.objects.remove_item("guild_999", item.id)
 
 
-class GuildPlaylistManagerReorderItemsTest(TestCase):
-    def test_reorder_items(self):
+# ---------------------------------------------------------------------------
+# GuildPlaylistManager.reorder_items
+# ---------------------------------------------------------------------------
 
+
+class GuildPlaylistManagerReorderItemsTest(GuildPlaylistTestBase):
+    def test_reorder_items(self):
         for vid in ["vid1", "vid2", "vid3"]:
             baker.make(YoutubeVideo, youtube_id=vid)
 
@@ -134,8 +174,14 @@ class GuildPlaylistManagerReorderItemsTest(TestCase):
             GuildPlaylist.objects.reorder_items("guild_1", [99999])
 
 
-class GuildPlaylistManagerNextItemTest(TestCase):
+# ---------------------------------------------------------------------------
+# GuildPlaylistManager.next_item / next_item_as_video
+# ---------------------------------------------------------------------------
+
+
+class GuildPlaylistManagerNextItemTest(GuildPlaylistTestBase):
     def setUp(self):
+        super().setUp()
         self.user = baker.make(DiscordUser)
 
     def test_next_item_from_none_returns_first(self):
@@ -329,14 +375,18 @@ class GuildPlaylistManagerNextItemTest(TestCase):
         new_video = baker.make(YoutubeVideo, youtube_id="vid_new")
         result = GuildPlaylist.objects.next_item_as_video("guild_1", new_video, self.user)
 
-        # No current item, so appended at end
         self.assertEqual(result.video.youtube_id, "vid_new")
         playlist = GuildPlaylist.objects.get_playlist("guild_1")
         self.assertEqual(playlist.current_item, result)
         self.assertEqual(playlist.items.count(), 4)
 
 
-class GuildPlaylistManagerPrevItemTest(TestCase):
+# ---------------------------------------------------------------------------
+# GuildPlaylistManager.prev_item
+# ---------------------------------------------------------------------------
+
+
+class GuildPlaylistManagerPrevItemTest(GuildPlaylistTestBase):
     def test_prev_item_from_none_returns_last(self):
         baker.make(YoutubeVideo, youtube_id="vid1")
         baker.make(YoutubeVideo, youtube_id="vid2")
@@ -389,7 +439,12 @@ class GuildPlaylistManagerPrevItemTest(TestCase):
         self.assertEqual(playlist.current_item, item1)
 
 
-class GuildPlaylistModelTest(TestCase):
+# ---------------------------------------------------------------------------
+# GuildPlaylist model
+# ---------------------------------------------------------------------------
+
+
+class GuildPlaylistModelTest(GuildPlaylistTestBase):
     def test_str(self):
         guild = baker.make(DiscordGuild, name="My Server")
         playlist = baker.make(GuildPlaylist, guild=guild)
@@ -426,7 +481,12 @@ class GuildPlaylistModelTest(TestCase):
         self.assertIsNone(playlist.next())
 
 
-class GuildPlaylistItemModelTest(TestCase):
+# ---------------------------------------------------------------------------
+# GuildPlaylistItem model
+# ---------------------------------------------------------------------------
+
+
+class GuildPlaylistItemModelTest(GuildPlaylistTestBase):
     def test_str(self):
         baker.make(YoutubeVideo, youtube_id="vid1", title="Cool Video")
         item = GuildPlaylist.objects.add_item("guild_1", "vid1", fetch=False)

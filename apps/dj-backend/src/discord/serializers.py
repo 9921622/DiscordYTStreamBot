@@ -1,5 +1,6 @@
 from rest_framework import serializers
-from discord.models import DiscordUser, DiscordGuild, GuildPlaylist, GuildPlaylistItem
+from discord.models import DiscordUser, DiscordGuild, GuildPlaylist, GuildPlaylistItem, DiscordGuildRolePermissions
+from discord.models import MusicPermission
 from youtube.serializers import YoutubeVideoSerializer
 
 
@@ -17,7 +18,24 @@ class DiscordUserSerializer(serializers.ModelSerializer):
 class DiscordGuildSerializer(serializers.ModelSerializer):
     class Meta:
         model = DiscordGuild
-        fields = ["guild_id", "name"]
+        fields = ["guild_id", "name", "owner_id"]
+
+
+class DiscordGuildRolePermissionsSerializer(serializers.ModelSerializer):
+    permissions_flags = serializers.SerializerMethodField()
+
+    class Meta:
+        model = DiscordGuildRolePermissions
+        fields = ["id", "guild", "role_id", "permissions", "permissions_flags"]
+
+    def get_permissions_flags(self, obj) -> list[str]:
+        """Returns the active permission names as a list of strings."""
+        flag = MusicPermission(obj.permissions)
+        return [
+            p.name
+            for p in MusicPermission
+            if p in flag and p not in (MusicPermission.NONE, MusicPermission.DJ, MusicPermission.LISTENER)
+        ]
 
 
 class GuildPlaylistItemSerializer(serializers.ModelSerializer):

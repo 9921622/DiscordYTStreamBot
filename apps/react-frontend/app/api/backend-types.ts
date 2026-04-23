@@ -8,6 +8,7 @@ export interface WSResponse {
     error?: { message: string; detail?: Record<string, any> };
 }
 
+/* Should match the schemas in serializers. so this actually represents data from the db */
 export interface DiscordUser {
     discord_id : string;
     username : string;
@@ -29,4 +30,23 @@ export interface DiscordGuildPlaylist {
     items: DiscordGuildPlaylistItem[]
     created_at: string
     updated_at: string
+}
+
+/* Should match the schemas in discord.schema.py. so this actually represents data from the client / Official DiscordAPI */
+
+export interface RoleColors {
+    primary_color: number;
+    secondary_color: number | null;
+    tertiary_color: number | null;
+}
+
+export interface DiscordGuildRole {
+    id: string;
+    name: string;
+    colors: RoleColors;
+}
+
+export interface DiscordGuild {
+    id: string;
+    name: string;
 }

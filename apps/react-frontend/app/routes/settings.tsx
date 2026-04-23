@@ -1,5 +1,7 @@
-import { useState } from "react";
-import { Shield, Music, ChevronDown, ChevronUp, } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { Shield, Music, ChevronDown, ChevronUp } from "lucide-react";
+import { backendAPI } from "../api/backend-wrapper";
+import type { DiscordGuild, DiscordGuildRole } from "../api/backend-types";
 
 const MUSIC_PERMISSIONS = [
     { key: "pause",         label: "Pause / Resume",    description: "Can pause and resume playback" },
@@ -12,27 +14,18 @@ const MUSIC_PERMISSIONS = [
     { key: "clear_queue",   label: "Clear queue",       description: "Can clear the entire queue" },
 ];
 
-const MOCK_SERVERS = [
-    { id: "1", name: "My Awesome Server" },
-    { id: "2", name: "Gaming Lounge" },
-    { id: "3", name: "Music Club" },
-];
-
-const MOCK_ROLES = [
-    { id: "1", name: "Admin",    color: "#f87171" },
-    { id: "2", name: "DJ",       color: "#a78bfa" },
-    { id: "3", name: "Member",   color: "#60a5fa" },
-    { id: "4", name: "@everyone",color: "#9ca3af" },
-];
-
 type Permissions = Record<string, Record<string, boolean>>;
 
-function buildDefaultPermissions(): Permissions {
+function intToHex(color: number): string {
+    return `#${color.toString(16).padStart(6, "0")}`;
+}
+
+function buildDefaultPermissions(roles: DiscordGuildRole[]): Permissions {
     const defaults: Permissions = {};
-    for (const role of MOCK_ROLES) {
+    for (const role of roles) {
         defaults[role.id] = {};
         for (const perm of MUSIC_PERMISSIONS) {
-            defaults[role.id][perm.key] = role.name === "Admin" || role.name === "DJ";
+            defaults[role.id][perm.key] = false;
         }
     }
     return defaults;
@@ -43,12 +36,13 @@ function RoleCard({
             permissions,
             onChange,
         }: {
-            role: typeof MOCK_ROLES[0];
+            role: DiscordGuildRole;
             permissions: Record<string, boolean>;
             onChange: (key: string, value: boolean) => void;
         }) {
     const [open, setOpen] = useState(false);
     const enabledCount = Object.values(permissions).filter(Boolean).length;
+    const color = intToHex(role.colors.primary_color);
 
     return (
         <div className="bg-base-200 border border-base-content/10 rounded-xl overflow-hidden">
@@ -57,10 +51,7 @@ function RoleCard({
                 onClick={() => setOpen(o => !o)}
             >
                 <div className="flex items-center gap-3">
-                    <div
-                        className="w-3 h-3 rounded-full flex-shrink-0"
-                        style={{ backgroundColor: role.color }}
-                    />
+                    <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: color }} />
                     <span className="font-medium text-sm">{role.name}</span>
                     <span className="text-xs text-base-content/40 bg-base-300 px-2 py-0.5 rounded-full">
                         {enabledCount} / {MUSIC_PERMISSIONS.length}
@@ -92,8 +83,36 @@ function RoleCard({
 }
 
 export default function Settings() {
-    const [selectedServer, setSelectedServer] = useState(MOCK_SERVERS[0].id);
-    const [permissions, setPermissions] = useState<Permissions>(buildDefaultPermissions);
+    const guildsFetched = useRef(false);
+    const [guilds, setGuilds] = useState<DiscordGuild[]>([]);
+    const [selectedGuildId, setSelectedGuildId] = useState<string | null>(null);
+    const [roles, setRoles] = useState<DiscordGuildRole[]>([]);
+    const [permissions, setPermissions] = useState<Permissions>({});
+    const [loadingGuilds, setLoadingGuilds] = useState(true);
+    const [loadingRoles, setLoadingRoles] = useState(false);
+
+    useEffect(() => {
+        /* need to useRef to prevent double call */
+        if (guildsFetched.current) return;
+        guildsFetched.current = true;
+
+        backendAPI.discord.get_guilds()
+            .then((data: DiscordGuild[]) => {
+                setGuilds(data);
+            })
+            .finally(() => setLoadingGuilds(false));
+    }, []);
+
+    useEffect(() => {
+        if (!selectedGuildId) return;
+        setLoadingRoles(true);
+        backendAPI.discord.get_guild_roles(selectedGuildId)
+            .then((data: DiscordGuildRole[]) => {
+                setRoles(data);
+                setPermissions(buildDefaultPermissions(data));
+            })
+            .finally(() => setLoadingRoles(false));
+    }, [selectedGuildId]);
 
     function handlePermissionChange(roleId: string, key: string, value: boolean) {
         setPermissions(prev => ({
@@ -109,7 +128,6 @@ export default function Settings() {
                 <p className="text-base-content/40 text-sm mt-0.5">Manage your server and permissions</p>
             </header>
 
-            {/* Server select */}
             <section className="mb-8">
                 <div className="flex items-center gap-2 mb-3">
                     <Shield size={15} className="text-base-content/50" />
@@ -117,34 +135,44 @@ export default function Settings() {
                 </div>
                 <div className="bg-base-200 border border-base-content/10 rounded-xl px-5 py-4">
                     <label className="text-sm text-base-content/60 mb-1.5 block">Active server</label>
-                    <select
-                        className="select select-bordered w-full max-w-sm bg-base-300 border-base-content/10 text-sm"
-                        value={selectedServer}
-                        onChange={e => setSelectedServer(e.target.value)}
-                    >
-                        {MOCK_SERVERS.map(s => (
-                            <option key={s.id} value={s.id}>{s.name}</option>
-                        ))}
-                    </select>
+                    {loadingGuilds ? (
+                        <div className="skeleton h-10 w-full max-w-sm" />
+                    ) : (
+                        <select
+                            className="select select-bordered w-full max-w-sm bg-base-300 border-base-content/10 text-sm"
+                            value={selectedGuildId ?? ""}
+                            onChange={e => setSelectedGuildId(e.target.value)}
+                        >
+                            <option value="" disabled>Select a server...</option>
+                            {guilds.map(g => (
+                                <option key={g.id} value={g.id}>{g.name}</option>
+                            ))}
+                        </select>
+                    )}
                 </div>
             </section>
 
-            {/* Role permissions */}
             <section>
                 <div className="flex items-center gap-2 mb-3">
                     <Music size={15} className="text-base-content/50" />
                     <h2 className="text-sm font-medium uppercase tracking-wider text-base-content/50">Music permissions</h2>
                 </div>
-                <div className="flex flex-col gap-2">
-                    {MOCK_ROLES.map(role => (
-                        <RoleCard
-                            key={role.id}
-                            role={role}
-                            permissions={permissions[role.id]}
-                            onChange={(key, value) => handlePermissionChange(role.id, key, value)}
-                        />
-                    ))}
-                </div>
+                {loadingRoles ? (
+                    <div className="flex flex-col gap-2">
+                        {[...Array(3)].map((_, i) => <div key={i} className="skeleton h-14 w-full rounded-xl" />)}
+                    </div>
+                ) : (
+                    <div className="flex flex-col gap-2">
+                        {roles.map(role => (
+                            <RoleCard
+                                key={role.id}
+                                role={role}
+                                permissions={permissions[role.id] ?? {}}
+                                onChange={(key, value) => handlePermissionChange(role.id, key, value)}
+                            />
+                        ))}
+                    </div>
+                )}
             </section>
         </div>
     );

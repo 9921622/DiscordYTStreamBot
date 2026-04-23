@@ -1,5 +1,5 @@
 import axios from "axios";
-import type { DiscordUser } from "./backend-types"
+import type { DiscordUser, DiscordGuild, DiscordGuildRole } from "./backend-types";
 
 
 class DiscordAPI {
@@ -9,32 +9,58 @@ class DiscordAPI {
     this.baseURL = baseURL;
   }
 
+  private get authHeader() {
+    return { Authorization: `Bearer ${localStorage.getItem("access")}` };
+  }
+
   oauth2URI() {
     return `${this.baseURL}/oauth`;
   }
 
-  async get_user() {
-    try {
-        const response = await axios.get<DiscordUser>(`${this.baseURL}/profile`, {
-        headers: { Authorization: `Bearer ${localStorage.getItem('access')}` }
-      });
-      return response.data;
-    } catch (error) {
-        throw new Error("Failed to get profile check access tokens");
-    }
+  async get_voice_channel_id(): Promise<string> {
+    const response = await axios.get<{ voice_channel_id: string }>(
+      `${this.baseURL}/get-voice-channel`,
+      { headers: this.authHeader }
+    );
+    return response.data.voice_channel_id;
   }
 
-  async get_voice_channel_id() {
-    try {
-        const response = await axios.get<DiscordUser>(`${this.baseURL}/get-voice-channel`, {
-        headers: { Authorization: `Bearer ${localStorage.getItem('access')}` }
-      });
-      return response.data;
-    } catch (error) {
-        throw new Error("Failed to get voice channel check access tokens");
-    }
+  async get_user(): Promise<DiscordUser> {
+    const response = await axios.get<DiscordUser>(`${this.baseURL}/profile`, {
+      headers: this.authHeader,
+    });
+    return response.data;
   }
 
+  async get_guilds(): Promise<DiscordGuild[]> {
+    const response = await axios.get<DiscordGuild[]>(`${this.baseURL}/guilds/`, {
+      headers: this.authHeader,
+    });
+    return response.data;
+  }
+
+  async is_guild_owner(guildId: string): Promise<boolean> {
+    const response = await axios.get<{ is_owner: boolean }>(
+      `${this.baseURL}/guilds/${guildId}/is-owner/`,
+      { headers: this.authHeader }
+    );
+    return response.data.is_owner;
+  }
+
+  async has_guild_permission(guildId: string, permission: number): Promise<boolean> {
+    const response = await axios.get<{ has_permission: boolean }>(
+      `${this.baseURL}/guilds/${guildId}/has-permission/`,
+      { headers: this.authHeader, params: { permission } }
+    );
+    return response.data.has_permission;
+  }
+
+  async get_guild_roles(guildId: string): Promise<DiscordGuildRole[]> {
+    const response = await axios.get<DiscordGuildRole[]>(`${this.baseURL}/guilds/${guildId}/roles/`, {
+      headers: this.authHeader,
+    });
+    return response.data;
+  }
 }
 
 class BackendAPI {

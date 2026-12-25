@@ -1,17 +1,17 @@
 -r requirements-production.txt
 
 # testing
-pytest
-pytest-order
-pytest-asyncio
-pytest-cov
-polyfactory
+pytest==9.2.0
+pytest-order==1.5.0
+pytest-asyncio==1.5.0
+pytest-cov==7.1.0
+polyfactory==3.5.0
 
-watchfiles
-pre-commit
+watchfiles==1.3.0
+pre-commit==4.7.0
 
 #
-Pylint          # linter
-pylint-mccabe
-black           # reformatter
-autoflake       # reformatter
+Pylint==4.2.1          # linter
+pylint-mccabe==0.1.3
+black==26.12.0           # reformatter
+autoflake==2.4.0       # reformatter

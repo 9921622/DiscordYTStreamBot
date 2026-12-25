@@ -75,6 +75,7 @@ jobs:
       FRONTEND_URL: "http://localhost:3000"
       ALLOWED_HOSTS: '["localhost", "127.0.0.1", "dj-backend", "nginx"]'
       CORS_ALLOWED_ORIGINS: '["http://localhost:3000", "http://localhost:5173"]'
+      DISCORD_BOT_TOKEN: "test"
       DISCORD_CLIENT_SECRET: "test"
       DISCORD_CLIENT_ID: "123"
       INTERNAL_API_KEY: "test"

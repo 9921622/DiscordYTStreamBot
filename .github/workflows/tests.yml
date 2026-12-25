@@ -2,9 +2,9 @@ name: Tests
 
 on:
   push:
-    branches: [main, production]
+    branches: [main, staging, production]
   pull_request:
-    branches: [main, production]
+    branches: [main, staging, production]
 
 jobs:
   discordbot:
